@@ -430,10 +430,11 @@ if &loadplugins
   let g:formatters_jsonnet = ['jsonnet_format']
   let g:formatdef_my_custom_cs = '"astyle --options=~/.astylerc"'
   let g:formatters_cs = ['my_custom_cs']
-  let g:formatdef_ruff_format = '"ruff --config line-length=80 format -
-              \ --no-cache --range " . a:firstline . ":" . a:lastline'
-  let g:formatdef_ruff_check = '"ruff check - --no-cache --silent --select I --fix"'
-  let g:formatters_python = ['ruff_check', 'ruff_format']
+  let g:formatdef_ruff ='((a:firstline == 1 && a:lastline == line("$")) ?
+      \ "ruff check - --no-cache --silent --exit-zero --select I --fix | " : "")
+      \ . "ruff format --config line-length=80 --no-cache --range "
+      \ . a:firstline . "-" . a:lastline . " -"'
+  let g:formatters_python = ['ruff']
   let g:run_all_formatters_python = 1
   let g:autoformat_autoindent = 0
   let g:autoformat_retab = 0
@@ -448,7 +449,7 @@ if &loadplugins
           \ }, a:regex_cmd, "")
       let l:ignore_patterns = [
           \ ".git", ".svn", ".hg",
-          \ ".npm", "*.sw?", "~$*", "*.py[co]", "*.cache",
+          \ ".npm", "*.sw?", "~$*", "*.py[co]", "*.cache", "site-packages",
           \ "*.o", "*.d", "*.su", "*.obj", "*.so", "*.dll", "*.a", "*.bin", "*.hex", "*.exe",
           \ "*.tmp", "tags", "*.out*", "*.bak", "*.log", "GPATH", "GRTAGS", "GTAGS"
           \ ]

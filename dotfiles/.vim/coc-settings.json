@@ -32,6 +32,40 @@
             "filetypes": ["terraform", "tf"],
             "initializationOptions": {},
             "settings": {}
+        },
+        "harper-ls": {
+            "command": "harper-ls",
+            "args": ["--stdio"],
+            "filetypes": ["markdown", "text", "gitcommit", "python", "rust"],
+            "settings": {
+                "harper-ls": {
+                    "linters": {
+                        "SpellCheck": true,
+                        "SpelledNumbers": false,
+                        "AnA": true,
+                        "SentenceCapitalization": true,
+                        "UnclosedQuotes": true,
+                        "WrongApostrophe": false,
+                        "LongSentences": true,
+                        "RepeatedWords": true,
+                        "Spaces": true,
+                        "CorrectNumberSuffix": true
+                    },
+                    "codeActions": {
+                        "ForceStable": false
+                    },
+                    "markdown": {
+                        "IgnoreLinkTitle": false
+                    },
+                    "diagnosticSeverity": "information",
+                    "isolateEnglish": false,
+                    "dialect": "British",
+                    "maxFileLength": 120000
+                }
+            }
         }
+    },
+    "json.schemaDownload.trustedDomains": {
+      "https://raw.githubusercontent.com": true
     }
 }
