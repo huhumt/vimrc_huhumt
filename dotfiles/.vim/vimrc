@@ -442,18 +442,44 @@ if &loadplugins
   " autocmd BufWrite *.rs :Autoformat
 
   " Leaderf options #########################################################
+  let g:UserIncludePatternDict = {}
+
   function! UserIgnorePattern(regex_cmd) abort
-      let l:ignore_arg = get({
-          \ 'ag': ' --ignore ',
-          \ 'rg': ' --glob !',
-          \ }, a:regex_cmd, "")
-      let l:ignore_patterns = [
-          \ ".git", ".svn", ".hg",
-          \ ".npm", "*.sw?", "~$*", "*.py[co]", "*.cache", "site-packages",
-          \ "*.o", "*.d", "*.su", "*.obj", "*.so", "*.dll", "*.a", "*.bin", "*.hex", "*.exe",
-          \ "*.tmp", "tags", "*.out*", "*.bak", "*.log", "GPATH", "GRTAGS", "GTAGS"
-          \ ]
-      return empty(l:ignore_arg) ? '' : l:ignore_arg .. join(l:ignore_patterns, l:ignore_arg)
+      let l:cfg = get({'ag': ['--ignore', ''], 'rg': ['--glob', '!']}, a:regex_cmd, [])
+      if empty(l:cfg) | return '' | endif
+      let l:patterns = [
+        \ '.git', '.svn', '.hg',
+        \ 'node_modules', '*venv', 'site-packages', '*.cache',
+        \ 'tags', 'GPATH', 'GRTAGS', 'GTAGS',
+        \ ]
+      return join(map(l:patterns, '" " . l:cfg[0] . " " . shellescape(l:cfg[1] . v:val)'), '')
+  endfunction
+
+  function! UserIncludePattern(regex_cmd) abort
+      let l:cwd = argc() > 0 ? fnamemodify(argv(0), ':p:h') : getcwd()
+      if l:cwd ==# $HOME || l:cwd ==# '/' | return '' | endif
+      if !has_key(g:UserIncludePatternDict, l:cwd)
+          let l:types = ['md', 'yaml', 'json', 'readme', 'txt']
+          let l:exts = {
+            \ 'c -t cpp': '[.](c|h|cpp|cc|cxx|hpp|hh)$',
+            \ 'objc': '[.]m$',
+            \ 'rust': '[.]rs$',
+            \ 'toml': '[.]toml$',
+            \ 'js': '[.](js|jsx|mjs|cjs)$',
+            \ 'ts': '[.](ts|tsx)$',
+            \ 'tf': '[.]tf$',
+            \ 'py': '[.]py$',
+            \ 'go': '[.]go$',
+            \ 'sh': '[.](sh|bash|zsh)$',
+            \ 'vim': '[.]vim$',
+            \ 'dart': '[.]dart$',
+            \ }
+          let l:files = systemlist('rg --files --max-depth 4 ' .. shellescape(l:cwd))
+          let l:matched = keys(filter(l:exts, {_, v -> match(l:files, '\v' . v) >= 0}))
+          let g:UserIncludePatternDict[l:cwd] = (empty(l:matched) ? '' : join(
+            \ map(l:types + l:matched, '" -t " . v:val'), '')) .. UserIgnorePattern(a:regex_cmd)
+      endif
+      return g:UserIncludePatternDict[l:cwd]
   endfunction
 
   function! LeaderfSearchMode(cur_mode, cur_word) abort
@@ -467,16 +493,18 @@ if &loadplugins
   endfunction
 
   let g:Lf_HideHelp = 1
+  let g:Lf_UseCache = 0
+  let g:Lf_UseMemoryCache = 1
   let g:Lf_RootMarkers = ['GTAGS', 'tags', 'cscope.out', '.git', '.svn', '.hg']
   let g:Lf_ExternalCommand = 'rg %s --files-with-matches --hidden --no-messages
-      \ --no-ignore --no-require-git --sort=path' .. UserIgnorePattern("rg")
+      \ --no-ignore --no-require-git --sort=path' .. UserIncludePattern("rg")
   let g:Lf_CommandMap = {'<C-Down>': ['<C-f>'], '<C-Up>': ['<C-b>']}
   let g:Lf_NormalCommandMap = {"*": {"<C-Down>": "<C-f>", "<C-Up>":   "<C-b>"}}
   " let g:Lf_PreviewInPopup = 0
   let g:Lf_PreviewPosition = 'right'
   let g:Lf_PreviewScrollStepSize = 5
   let g:Lf_Rg = 'rg --trim --sort=path --hidden --no-ignore --column
-      \ --max-columns-preview' .. UserIgnorePattern("rg")
+      \ --max-columns-preview' .. UserIncludePattern("rg")
   let g:Lf_MruEnable = 0
   let g:Lf_PopupPalette = {'dark': {'Lf_hl_popupBorder': {'ctermfg': 'NONE'}}}
   let g:Lf_ShowDevIcons = 0
@@ -492,7 +520,7 @@ if &loadplugins
   let g:Lf_GtagsfilesCmd = {
           \ '.git': 'git ls-files --recurse-submodules',
           \ '.hg': 'hg files',
-          \ 'default': 'rg --no-messages --hidden --no-ignore --files' .. UserIgnorePattern("rg")
+          \ 'default': 'rg --no-messages --hidden --no-ignore --files' .. UserIncludePattern("rg")
           \}
   " adjust these two configuration accordingly based on your linux distribution
   " find more information in `man gtags` or 'gtags.conf', here is for Debian
