@@ -484,8 +484,8 @@ def main():
             os.execv(IP_CMD, ip_cmd_list)
         else:
             print("Bye...")
-            subprocess.run(["pkill", "openvpn"])
-            subprocess.run(["ip", "netns", "delete", namespace])
+            subprocess.run(["pkill", "openvpn"], check=True)
+            subprocess.run(["ip", "netns", "delete", namespace], check=True)
 
 
 if __name__ == '__main__':
