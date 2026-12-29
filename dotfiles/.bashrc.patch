@@ -24,6 +24,10 @@ export HISTIGNORE=$(awk '
 
 alias ls='ls --color=auto'
 alias grep='grep --color=auto'
+alias rg='rg --colors "match:bg:yellow" --colors "match:fg:black" \
+    --colors "match:style:nobold" --colors "path:fg:green" \
+    --colors "path:style:bold" --colors "line:fg:yellow" \
+    --colors "line:style:bold"'
 # PS1='[\u@\h \W]\$ '
 
 filter_short_words() {
