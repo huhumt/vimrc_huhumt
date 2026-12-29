@@ -1,3 +1,37 @@
+#
+# ~/.bashrc
+#
+
+export PATH="$HOME/.local/bin:$PATH"
+export LESSHISTFILE=-
+export PYTHON_HISTORY=/dev/null
+export PYTHONSTARTUP="$HOME/.local/etc/python/pythonrc"
+. "$HOME/.cargo/env"
+
+# If not running interactively, don't do anything
+[[ $- != *i* ]] && return
+
+# unset HISTFILE
+export HISTCONTROL=ignorespace:erasedups
+export HISTIGNORE=$(awk '
+    BEGIN {
+        for (i = 1; i < 16; i++) {
+            q = q "?"
+            printf "%s%s", (i > 1 ? ":" : ""), q
+        }
+    }
+')
+
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+# PS1='[\u@\h \W]\$ '
+
+filter_short_words() {
+    if (( $(fc -ln -1 | wc -w) < 3 )); then
+        history -d -1 2>/dev/null
+    fi
+}
+
 reset_readline_prompt_mode_strings () {
     bind "set editing-mode vi"
     bind "set show-mode-in-prompt on"
@@ -42,5 +76,6 @@ reset_readline_prompt_mode_strings () {
     PS1=' '
     PS2=' ... '
 }
+
 # https://superuser.com/a/1467056
-PROMPT_COMMAND=reset_readline_prompt_mode_strings
+PROMPT_COMMAND="filter_short_words; reset_readline_prompt_mode_strings"
