@@ -1,8 +1,62 @@
+diff --git a/autoload/rsync_dirdiff.vim b/autoload/rsync_dirdiff.vim
+new file mode 100644
+index 0000000..29e208b
+--- /dev/null
++++ b/autoload/rsync_dirdiff.vim
+@@ -0,0 +1,48 @@
++function! s:FormatRsyncLine(srcA, srcB, line) abort
++    let l:rel = substitute(a:line, '^[^/]*/\|/$', '', 'g')
++    if a:line =~# '^\*deleting'
++        let l:dir = fnamemodify(a:srcB . '/' . l:rel, ':h')
++        return printf("Only in %s: %s", l:dir, fnamemodify(l:rel, ':t'))
++    elseif a:line =~# '^[>c][fdL]+++++++++'
++        let l:dir = fnamemodify(a:srcA . '/' . l:rel, ':h')
++        return printf("Only in %s: %s", l:dir, fnamemodify(l:rel, ':t'))
++    elseif a:line =~# '^>[fL]c'
++        return printf("Files %s/%s and %s/%s differ", a:srcA, l:rel, a:srcB, l:rel)
++    else
++        return ""
++    endif
++endfunction
++
++function! rsync_dirdiff#run(srcA, srcB, out_file) abort
++    let l:cmdarg = " -rnc --delete --out-format='%i/%n'"
++
++    if (g:DirDiffIgnoreFileNameCase)
++        let l:cmdarg .= " --ignore-case"
++    endif
++
++    for l:excl in split(g:DirDiffExcludes, ',')
++        let l:cmdarg .= " --exclude=" . shellescape(l:excl)
++    endfor
++
++    let l:cmd = "rsync" . l:cmdarg . " "
++        \ . shellescape(substitute(a:srcA, '/*$', '/', '')) . " "
++        \ . shellescape(substitute(a:srcB, '/*$', '/', ''))
++
++    echo "Diffing directories with rsync ..."
++    let l:raw_lines = systemlist(l:cmd)
++    if v:shell_error
++        echom "rsync failed, falling back to diff..."
++        return {'ok': -1, 'cmdarg': l:cmdarg}
++    endif
++
++    call map(l:raw_lines, {_, line -> s:FormatRsyncLine(a:srcA, a:srcB, line)})
++    call filter(l:raw_lines, '!empty(v:val)')
++
++    if empty(l:raw_lines)
++        redraw | echom "rsync found no differences - directories match."
++        return {'ok': 0, 'cmdarg': l:cmdarg}
++    endif
++
++    call writefile(l:raw_lines, a:out_file)
++    return {'ok': 1, 'cmdarg': l:cmdarg}
++endfunction
 diff --git a/plugin/dirdiff.vim b/plugin/dirdiff.vim
-index 2389f7a..05dafca 100644
+index 2389f7a..0dcd087 100644
 --- a/plugin/dirdiff.vim
 +++ b/plugin/dirdiff.vim
-@@ -129,12 +129,6 @@ if !exists("g:DirDiffTextOnlyInCenter")
+@@ -129,11 +129,10 @@ if !exists("g:DirDiffTextOnlyInCenter")
      let g:DirDiffTextOnlyInCenter = ": "
  endif
  
@@ -11,29 +65,103 @@ index 2389f7a..05dafca 100644
 -let s:DirDiffFirstDiffLine = 6
 -let s:DirDiffALine = 1
 -let s:DirDiffBLine = 2
--
++" use rysnc or default diff
++if !exists("g:DirDiffUseRsync")
++    let g:DirDiffUseRsync = 1
++endif
+ 
  " -- Variables used in various utilities
  if has("unix")
-     let s:DirDiffCopyCmd = "cp"
-@@ -197,7 +191,8 @@ function! <SID>DirDiff(srcA, srcB)
+@@ -197,43 +196,55 @@ function! <SID>DirDiff(srcA, srcB)
      let DirDiffAbsSrcA = substitute(DirDiffAbsSrcA, '\\$\|/$', '', '')
      let DirDiffAbsSrcB = substitute(DirDiffAbsSrcB, '\\$\|/$', '', '')
  
 -    let s:FilenameDiffWindow = tempname()
+-    " We first write to that file
+-    " Constructs the command line
+-    let langStr = ""
+-    let cmd = "!" . g:DirDiffLangString . "diff"
+-    let cmdarg = " -r --brief"
+-
+-    if (g:DirDiffIgnoreFileNameCase)
+-	let cmdarg = cmdarg." --ignore-file-name-case"
 +    " let s:FilenameDiffWindow = tempname()
 +    let s:FilenameDiffWindow = "/tmp/vim-dirdiff-win"
-     " We first write to that file
-     " Constructs the command line
-     let langStr = ""
-@@ -234,6 +229,7 @@ function! <SID>DirDiff(srcA, srcB)
-         return
++    let l:res = {'ok': -1, 'cmdarg': ''}
++    if get(g:, 'DirDiffUseRsync', 1) && executable('rsync')
++        let l:res = rsync_dirdiff#run(DirDiffAbsSrcA, DirDiffAbsSrcB, s:FilenameDiffWindow)
++        let cmdarg = l:res.cmdarg
++        if l:res.ok == 0 | return | endif
      endif
+ 
+-    " If variable is set, we ignore the case
+-    if (g:DirDiffIgnoreCase)
+-        let cmdarg = cmdarg." -i"
+-    endif
+-    if (g:DirDiffAddArgs != "")
+-        let cmdarg = cmdarg." ".g:DirDiffAddArgs." "
+-    endif
+-    if (g:DirDiffExcludes != "")
+-        let cmdarg = cmdarg.' -x"'.substitute(g:DirDiffExcludes, ',', '" -x"', 'g').'"'
+-    endif
+-    if (g:DirDiffIgnore != "")
+-        let cmdarg = cmdarg.' -I"'.substitute(g:DirDiffIgnore, ',', '" -I"', 'g').'"'
+-    endif
+-    " Prompt the user for additional arguments
+-"    let addarg = input("Additional diff args (current =". cmdarg. "): ")
+-    let addarg = ""
+-    let cmd = cmd.cmdarg." ".addarg." \"".DirDiffAbsSrcA."\" \"".DirDiffAbsSrcB."\""
+-    let cmd = cmd." > \"".s:FilenameDiffWindow."\""
+-
+-    echo "Diffing directories, it may take a while..."
+-    let error = <SID>DirDiffExec(cmd, 0)
+-    if (error == 0)
+-        redraw | echom "diff found no differences - directories match."
+-        return
++    if l:res.ok < 0
++        " We first write to that file
++        " Constructs the command line
++        let langStr = ""
++        let cmd = "!" . g:DirDiffLangString . "diff"
++        let cmdarg = " -r --brief"
++
++        if (g:DirDiffIgnoreFileNameCase)
++        let cmdarg = cmdarg." --ignore-file-name-case"
++        endif
++
++        " If variable is set, we ignore the case
++        if (g:DirDiffIgnoreCase)
++            let cmdarg = cmdarg." -i"
++        endif
++        if (g:DirDiffAddArgs != "")
++            let cmdarg = cmdarg." ".g:DirDiffAddArgs." "
++        endif
++        if (g:DirDiffExcludes != "")
++            let cmdarg = cmdarg.' -x"'.substitute(g:DirDiffExcludes, ',', '" -x"', 'g').'"'
++        endif
++        if (g:DirDiffIgnore != "")
++            let cmdarg = cmdarg.' -I"'.substitute(g:DirDiffIgnore, ',', '" -I"', 'g').'"'
++        endif
++        " Prompt the user for additional arguments
++    "    let addarg = input("Additional diff args (current =". cmdarg. "): ")
++        let addarg = ""
++        let cmd = cmd.cmdarg." ".addarg." \"".DirDiffAbsSrcA."\" \"".DirDiffAbsSrcB."\""
++        let cmd = cmd." > \"".s:FilenameDiffWindow."\""
++
++        echo "Diffing directories, it may take a while..."
++        let error = <SID>DirDiffExec(cmd, 0)
++        if (error == 0)
++            redraw | echom "diff found no differences - directories match."
++            return
++        endif
+     endif
++
      silent exe "edit ".s:FilenameDiffWindow
 +    setlocal modifiable
      echo "Defining [A] and [B] ... "
      " We then do a substitution on the directory path
      " We need to do substitution of the the LONGER string first, otherwise
-@@ -261,16 +257,23 @@ function! <SID>DirDiff(srcA, srcB)
+@@ -261,16 +272,23 @@ function! <SID>DirDiff(srcA, srcB)
      silent! %s/^/    /
  
      " We then put the file [A] and [B] on top of the diff lines
@@ -67,7 +195,7 @@ index 2389f7a..05dafca 100644
      " go to the beginning of the file
      0
      setlocal filetype=dirdiff
-@@ -314,7 +317,7 @@ function! <SID>SetupSyntax()
+@@ -314,7 +332,7 @@ function! <SID>SetupSyntax()
      syn match DirDiffSrcA               "\[A\]"
      syn match DirDiffSrcB               "\[B\]"
      syn match DirDiffUsage              "^Usage.*"
@@ -76,7 +204,7 @@ index 2389f7a..05dafca 100644
      " exec 'syn match DirDiffFiles              "' . s:DirDiffDifferLine .'"'
      " exec 'syn match DirDiffOnly               "' . s:DirDiffDiffOnlyLine . '"'
      syn match DirDiffSelected           "^==>.*" contains=DirDiffSrcA,DirDiffSrcB
-@@ -414,21 +417,31 @@ function <SID>ToggleHex()
+@@ -414,21 +432,31 @@ function <SID>ToggleHex()
  endfunction
  
  function! <SID>DirDiffHexmode()
@@ -118,7 +246,7 @@ index 2389f7a..05dafca 100644
  endfunction
  
  function! <SID>EscapeFileName(path)
-@@ -455,10 +468,30 @@ function! <SID>Drop(fname)
+@@ -455,10 +483,30 @@ function! <SID>Drop(fname)
      if winid > 0
          call win_gotoid(winid)
      else
@@ -150,7 +278,7 @@ index 2389f7a..05dafca 100644
  function! <SID>GotoDiffWindow()
      call <SID>Drop(s:FilenameDiffWindow)
  endfunction
-@@ -503,7 +536,7 @@ function! <SID>DirDiffOpen()
+@@ -503,7 +551,7 @@ function! <SID>DirDiffOpen()
  
          if exists("s:LastMode")
              if s:LastMode == 2
@@ -159,7 +287,7 @@ index 2389f7a..05dafca 100644
  
                  call <SID>Drop(previousFileB)
                  silent exec "edit ".fileToOpen
-@@ -511,7 +544,13 @@ function! <SID>DirDiffOpen()
+@@ -511,7 +559,13 @@ function! <SID>DirDiffOpen()
                  let previousFile = (s:LastMode == "A") ? previousFileA : previousFileB
                  call <SID>Drop(previousFile)
                  silent exec "edit ".fileToOpen
@@ -174,7 +302,7 @@ index 2389f7a..05dafca 100644
              endif
          else
              silent exec "split ".fileToOpen
-@@ -531,17 +570,27 @@ function! <SID>DirDiffOpen()
+@@ -531,17 +585,27 @@ function! <SID>DirDiffOpen()
                  call <SID>Drop(previousFileA)
                  silent exec "edit ".s:FilenameA
                  diffthis
@@ -205,7 +333,7 @@ index 2389f7a..05dafca 100644
                  diffthis
  
                  " To ensure that A is on the left and B on the right, splitright must be off
-@@ -603,7 +652,7 @@ function! <SID>HighlightLine()
+@@ -603,7 +667,7 @@ function! <SID>HighlightLine()
      " This is necessary since the modified file would make the syntax
      " disappear.
      call <SID>SetupSyntax()
@@ -214,7 +342,7 @@ index 2389f7a..05dafca 100644
  endfunction
  
  " Removes the highlight from the selected line in the diff window
-@@ -620,7 +669,7 @@ function! <SID>DeHighlightLine()
+@@ -620,7 +684,7 @@ function! <SID>DeHighlightLine()
      setlocal nomodifiable
      setlocal nomodified
      exe (savedLine)
@@ -223,7 +351,7 @@ index 2389f7a..05dafca 100644
  endfunction
  
  " Returns the directory for buffer "A" or "B".  You need to be in the diff
-@@ -632,7 +681,7 @@ function! <SID>GetBaseDir(diffName)
+@@ -632,7 +696,7 @@ function! <SID>GetBaseDir(diffName)
      else
          let baseLine = s:DirDiffBLine
      endif
@@ -232,7 +360,7 @@ index 2389f7a..05dafca 100644
      let line = getline(baseLine)
      let rtn = substitute(line, regex , '\1', '')
      return rtn
-@@ -654,8 +703,10 @@ endfunction
+@@ -654,8 +718,10 @@ endfunction
  function! <SID>DirDiffPrev()
      " If the current window is a diff, go down one
      call <SID>GotoDiffWindow()
