@@ -795,7 +795,8 @@ call plug#end()
 
 
 
-silent! colorscheme one-dark
+set background=dark
+silent! colorscheme onedark
 " autocmd BufEnter *.txt colorscheme github
 " autocmd BufEnter *.log colorscheme github
 " autocmd BufEnter *.md  colorscheme github
