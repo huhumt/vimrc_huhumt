@@ -1,9 +1,9 @@
 diff --git a/autoload/rsync_dirdiff.vim b/autoload/rsync_dirdiff.vim
 new file mode 100644
-index 0000000..29e208b
+index 0000000..f13f4be
 --- /dev/null
 +++ b/autoload/rsync_dirdiff.vim
-@@ -0,0 +1,48 @@
+@@ -0,0 +1,44 @@
 +function! s:FormatRsyncLine(srcA, srcB, line) abort
 +    let l:rel = substitute(a:line, '^[^/]*/\|/$', '', 'g')
 +    if a:line =~# '^\*deleting'
@@ -21,10 +21,6 @@ index 0000000..29e208b
 +
 +function! rsync_dirdiff#run(srcA, srcB, out_file) abort
 +    let l:cmdarg = " -rnc --delete --out-format='%i/%n'"
-+
-+    if (g:DirDiffIgnoreFileNameCase)
-+        let l:cmdarg .= " --ignore-case"
-+    endif
 +
 +    for l:excl in split(g:DirDiffExcludes, ',')
 +        let l:cmdarg .= " --exclude=" . shellescape(l:excl)
