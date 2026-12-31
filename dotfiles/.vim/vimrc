@@ -523,8 +523,10 @@ if &loadplugins
           \ 'default': 'rg --no-messages --hidden --no-ignore --files' .. UserIncludePattern("rg")
           \}
   " adjust these two configuration accordingly based on your linux distribution
-  " find more information in `man gtags` or 'gtags.conf', here is for Debian
-  let g:Lf_Gtagsconf = '/etc/gtags/gtags.conf' " can be /usr/share/gtags/gtags.conf in Archlinux
+  " find more information in `man gtags` or 'gtags.conf'.
+  " On Debian: /etc/gtags/gtags.conf
+  " On Archlinux: /usr/share/gtags/gtags.conf
+  let g:Lf_Gtagsconf = filereadable('/etc/gtags/gtags.conf') ? '/etc/gtags/gtags.conf' : '/usr/share/gtags/gtags.conf'
   let g:Lf_Gtagslabel = 'universal-ctags'
 
   nnoremap <silent> <C-p> :<C-u>Leaderf --auto-preview file<CR>
@@ -551,6 +553,7 @@ if &loadplugins
   let g:DirDiffExcludes = "CVS,*.class,*.exe,*.bin,*.hex,.*,.*.swp,*.o,tags,*.log,*.out,*.git,*.svn"
   let g:DirDiffIgnore = "Id:,Revision:,Date:"
   let g:DirDiffWindowSize = 5
+  let g:DirDiffIgnoreFileNameCase = 1
   nnoremap <silent> <Leader>dg :diffget<CR>
   nnoremap <silent> <Leader>dp :diffput<CR>
 
@@ -810,7 +813,7 @@ highlight Comment ctermfg=lightgreen guifg=green
 highlight Visual cterm=underline,standout ctermfg=red ctermbg=lightred
 highlight Search cterm=bold ctermfg=yellow ctermbg=gray
 
-highlight DiffAdd    cterm=none ctermfg=143 ctermbg=232
+highlight DiffAdd    cterm=none ctermfg=148 ctermbg=238
 highlight DiffDelete cterm=none ctermfg=143 ctermbg=232
 highlight DiffChange cterm=none ctermfg=NONE ctermbg=60
 highlight DiffText   cterm=none ctermfg=194  ctermbg=29
